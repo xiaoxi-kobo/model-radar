@@ -1,0 +1,8 @@
+# 数据与状态（每天重抓重建，不入库）
+data/
+state/
+__pycache__/
+*.pyc
+*.bak*
+.venv/
+.DS_Store

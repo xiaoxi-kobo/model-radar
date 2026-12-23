@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODEL RADAR · 模型雷达</title>
+<meta name="description" content="聚合公开评测的 AI 模型排行榜 + OpenCode Go 订阅额度面板">
+<link rel="preload" as="fetch" href="data/list.json" crossorigin="anonymous">
+  <link rel="preload" as="fetch" href="data/meta.json" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css?v=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2305070a'/><circle cx='16' cy='16' r='3' fill='%2300ff9c'/><circle cx='16' cy='16' r='9' fill='none' stroke='%2300ff9c' stroke-width='1.4'/><circle cx='16' cy='16' r='14' fill='none' stroke='%2338bdf8' stroke-width='1' opacity='.6'/></svg>">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>MODEL<span>//</span>RADAR</h1>
+      <span class="pipe">|</span>
+      <span class="tag">公开评测聚合 · 模型等级 · OpenCode Go 额度 <span class="cursor"></span></span>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <nav id="nav">
+    <button data-tab="overview" class="on"><span class="idx">01</span>全局总榜</button>
+    <button data-tab="vendors"><span class="idx">02</span>厂商榜 / 等级</button>
+    <button data-tab="go"><span class="idx">03</span>OPENCODE GO</button>
+    <button data-tab="new"><span class="idx">04</span>新模型跟踪</button>
+    <button data-tab="opinion"><span class="idx">05</span>口碑榜</button>
+    <button data-tab="method"><span class="idx">06</span>方法论</button>
+  </nav>
+
+  <!-- 01 overview -->
+  <section id="tab-overview">
+    <div class="tools">
+      <input type="text" id="q" placeholder="搜索模型 / 厂商…  ( / 聚焦 )">
+      <select id="vendor"><option value="">全部厂商</option></select>
+      <span class="chip t-S" data-tier="S">S 旗舰</span>
+      <span class="chip t-A" data-tier="A">A 主力</span>
+      <span class="chip t-B" data-tier="B">B 通用</span>
+      <span class="chip t-C" data-tier="C">C 轻量</span>
+      <span class="chip t-D" data-tier="D">D 待评测</span>
+      <span class="chip" id="owOnly">仅开源权重</span>
+      <span class="chip" id="goOnly">仅 Go 订阅</span>
+      <span class="chip" id="curOnly" title="只看有 AA 现役考卷（FrontierCode 2.0 / HLE-Diamond / TerminalBench 4.1 等）成绩的模型，排除仅有旧版考卷的推算">仅现役考卷</span>
+      <span class="spacer"></span>
+      <select id="sort">
+        <option value="composite">按综合分</option>
+        <option value="heat">按讨论热度</option>
+        <option value="tps">按出字速度</option>
+        <option value="price_in">按输入单价↑</option>
+        <option value="ctx">按上下文</option>
+        <option value="params">按参数量</option>
+        <option value="released">按发布时间</option>
+      </select>
+    </div>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>模型</th><th class="hide-s">厂商</th><th class="hide-s">发布</th><th>等级 / 定位</th>
+            <th class="hide-s">参数</th><th class="hide-s">上下文</th><th class="hide-s">$/M 入·出</th>
+            <th class="hide-s">出字/s</th><th class="hide-s">热度</th><th>综合分</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:8px">▲ 点任意一行看详情：各维度分、思考档、民间讨论、订阅额度。综合分与等级口径见 [04] 方法论。<br>
+      <span class="warn">≈</span> = 该数值是推算的（智力指数按同类 benchmark 分位映射，参数量按规模档估），点开详情能看到推算依据与误差；
+      <span class="low-tag">旧考卷</span> = 该模型只有 AA 已退役考卷的成绩，推算误差约 ±19 分；
+      完全没有 benchmark 可推的模型标 <span class="dim">◌</span>，不参与排名。点开任意模型可下拉选另一个模型逐项对比。</div>
+  </section>
+
+  <!-- 05 opinion：社区主观口碑（social-bus 采集 + LLM 打标聚合） -->
+  <section id="tab-opinion" style="display:none">
+    <div class="tools">
+      <span class="chip on" id="opMature">仅样本充足 (n_eff≥8)</span>
+      <span class="chip" id="opContra" title="争议度高 = 同一模型既有人力挺也有人劝退">按争议度排</span>
+      <span class="spacer"></span>
+      <span class="dim" id="opmeta"></span>
+    </div>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr><th>#</th><th>模型</th><th>口碑分</th><th>样本</th><th title="0 = 一边倒；0.5 ≈ 3:1；1.0 = 正反各半。算法见下方说明">争议度</th><th class="hide-s">主要任务</th><th class="hide-s">最常被夸 / 被骂</th></tr>
+        </thead>
+        <tbody id="oprows"></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:8px">
+      口碑分与 [01] 的考卷综合分是两套口径：这里是<b>人说的话</b>——把 B站/小红书/X/HN/掘金/YouTube 等平台的帖子逐条抽取「态度 × 强度」，
+      按互动量加权、按 60 天半衰期衰减、同作者去重后做贝叶斯平滑（先验 6）。50 = 中立，&gt;55 明显正面，&lt;45 明显负面。<br>
+      <b>争议度</b>（0–1）= <code>2 × min(正方权重, 反方权重) / (正方权重 + 反方权重)</code>，再按各任务的有效样本数加权平均。
+      <b>0 表示基本一边倒，1.0 表示正反各占一半、彻底分裂</b>；对照：<span class="dim">0.2 ≈ 9:1 · 0.4 ≈ 4:1 · 0.5 ≈ 3:1 · 0.7 ≈ 1.9:1 · 1.0 = 1:1</span>。
+      它衡量的是「同一模型内部意见是否打架」，与口碑分高低无关——一个 55 分但争议 0.8 的模型＝喜欢的人很喜欢、讨厌的人很讨厌，选之前要看展开里的原句。<br>
+      <span class="warn">⚠样本少</span> = 有效样本 n_eff &lt; 8（权重和，不是条数），数值只作参考不入榜；点任意一行看原句证据（含平台与链接）。
+    </div>
+  </section>
+
+  <!-- 02 vendors -->
+  <section id="tab-vendors" style="display:none">
+    <div class="tools">
+      <span class="hint" id="vorder">排序：厂商内等级 → 综合分</span>
+      <span class="spacer"></span>
+      <span class="chip" id="vendorAll">展开全部厂商</span>
+    </div>
+    <div class="vgrid" id="vgrid"></div>
+  </section>
+
+  <!-- 03 opencode go -->
+  <section id="tab-go" style="display:none">
+    <div class="gostats" id="gostats"></div>
+    <div class="panel">
+      <table>
+        <thead><tr>
+          <th>#</th><th>模型</th><th class="hide-s">类型</th><th>月额度 Go / Plus / Teams</th>
+          <th>价格 $/M（入/出）</th><th>额度≈可跑</th><th class="hide-s">上下文</th>
+          <th class="hide-s">数据政策</th><th>综合分</th>
+        </tr></thead>
+        <tbody id="gorows"></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      额度为「各模型独立」的月度美元上限，不可挪用；每模型窗口 5 小时 20% / 周 50% / 月 100%（周一 00:00 UTC 重置）。
+      价格取官方目录的输入/输出单价（$/百万 token）<b>不含高峰加价</b>：标 ⚡ 的型号在工作日高峰（北京 09:00-12:00 / 14:00-18:00）单价 ×2。
+      「额度≈可跑」= 该模型 Go 档月额度 ÷ 输入价，只算输入、不含输出。
+      超额可选免费模型，或开 Extra Usage 回落账户余额。
+    </div>
+  </section>
+
+  <!-- 04 new models -->
+  <section id="tab-new" style="display:none">
+    <div class="tools">
+      <span class="hint">每日自动对比：新出现的模型只要<b>有任何一项榜单数据</b>就立刻上榜（数据不全的按现有 benchmark 推算并标注），剩下的每天继续补。</span>
+      <span class="spacer"></span>
+      <span class="hint" id="newmeta"></span>
+    </div>
+    <div class="panel">
+      <table>
+        <thead><tr>
+          <th style="width:56px">状态</th><th>模型</th><th class="hide-s">厂商</th><th class="hide-s">发布</th><th>首次出现</th>
+          <th class="hide-s">已录入 benchmark</th><th>综合分 / 排名</th><th class="hide-s">来源</th>
+        </tr></thead>
+        <tbody id="newrows"></tbody>
+      </table>
+    </div>
+    <h3 style="margin:22px 0 8px;font-size:13px;letter-spacing:1px">博主最新（自动抓取，模型发布后 1~3 天）</h3>
+    <div class="panel">
+      <table>
+        <thead><tr><th style="width:88px">日期</th><th style="width:170px">博主</th><th>标题</th><th style="width:150px">对应模型</th></tr></thead>
+        <tbody id="feedrows"></tbody>
+      </table>
+    </div>
+    <div class="hint" id="creators" style="margin-top:10px"></div>
+    <div class="hint" style="margin-top:10px">
+      「评测中」= AA 已有部分 benchmark 但不足 3 项，先用现有数据推算（≈）并显示在校内，不进总榜排名；
+      「仅目录」= 只出现在 OpenCode / OpenRouter 目录、AA 还没有任何测评，继续每日重查。
+    </div>
+  </section>
+
+  <!-- 05 method -->
+  <section id="tab-method" style="display:none" class="method">
+    <h2>数据从哪来</h2>
+    <p>本页不是评测机构，只是搬运工。所有分数、价格、额度都来自下列公开来源，每日自动抓取，页面不手工改数：</p>
+    <table><thead><tr><th>来源</th><th>取了什么</th><th>链接</th></tr></thead><tbody id="srctable"></tbody></table>
+
+    <h2>全局分怎么算</h2>
+    <p>先把每个公开 benchmark 在全体模型上做 <code>5%~95% 分位截断</code> 的 min-max 归一化（压掉离群值），按维度取均值，再加权：</p>
+    <ul id="weightlist"></ul>
+    <p class="dimtxt">缺失维度用 Artificial Analysis 智力指数（同样归一化）回填。</p>
+    <h2>没有智力指数的模型怎么处理（推算）</h2>
+    <p>AA 常把刚发布、或只跑了一部分 benchmark 的模型标成“无智力指数”。直接按维度算会让它虚高——缺测的弱项被丢掉、权重被重新归一（GPT-5.3 Codex 曾因此排到第 4：它只有 9 个较老的 benchmark，gpqa 0.915 这类单项在归一后接近满分）。</p>
+    <p>现在的做法是<b>推算</b>：对每个公开 benchmark，先算它与已收录模型 AA 智力指数的相关性（只保留相关系数 &gt; 0.15 的，当前用到 32 个 benchmark）；再看该模型在这个 benchmark 上处于全体模型的第几百分位；按相关性加权得到综合百分位，最后映射回智力指数的分布（<b>分位数映射</b>，不会外推出公开范围之外的数字）。</p>
+    <p>可信度让它自己交代：留一法回测（用同样方法预测已收录的 72 个模型）平均误差 <b>±3.6 分</b>；只用现役考卷时 <b>±2.9 分</b>（智力指数区间 1.7~64.8）。页面上所有推算值都带 <span class="warn">≈</span>，详情里写明「推算 · 用了几个 benchmark · 同类误差」。参数量、价格缺口等同理：模型卡没有的用规模档估中位（<span class="warn">≈</span>），价格没有公开的显示 “—”，不猜。</p>
+
+    <h2>三个口径区（不同考卷不上同一张桌子）</h2>
+    <p><b>①主榜（现役考卷同口径）</b>：AA 实测智力指数，或有 <b>≥3 项现役考卷</b>（FrontierCode 2.0 / TerminalBench 4.1 / HLE-Diamond / Omniscience / CritPT-v2 / AutomationBench / GDPval / GDP-PDF 等）并据此推算的模型 —— 2026-11-30 为 <b>103 个</b>。只有这一区参与 1..N 的名次。</p>
+    <p><b>②垫底区</b>：只有旧版考卷（GPQA-Diamond / IFBench / TerminalBench-Hard / τ²-Bench / MMMU-Pro / 旧版 HLE 等，AA 已对它们停止打新分）或榜单数据不足 3 项的模型 —— 合计 <b>100 个</b>，按推算分排在主榜之后，编号续排（#104 起），表里有一条分隔线并标注「口径不同，勿直接比名次」。</p>
+    <p><b>③未评分</b>：连一项榜单数据都没有（只在 OpenCode / OpenRouter 目录里），不给分不给名次。</p>
+    <p><b>口径一致性</b>：主榜里连「维度分」也只用现役考卷算 —— 早前维度分把 GPQA / IFBench / MMMU / τ² 这些已饱和考卷也算进去，导致只有部分现役考卷的老模型（如 Gemini 3.1 Pro Preview）靠 instruct 98 分挤进前 16，把一批 11 月的新模型压在下面。修正后该模型回落到 #36，前 20 名 100% 是 AA 实测模型。</p>
+    <p>为什么这么做：旧考卷已经饱和，用它推出来的分系统性虚高（见下表），而老模型（o3、Llama 4、gpt-oss 这类）恰好只有旧考卷成绩，混在一张榜上就会出现「2026 年的模型打不过 2025 年的模型」——这不是模型弱，是考卷不同。把口径不同的挪到垫底区之后，主榜内同代际的强弱顺序才可信。</p>
+
+    <h2>旧考卷偏差校正</h2>
+    <p>AA 换过几轮考卷。同一套分位映射用在<b>已经退役/饱和</b>的考卷上会系统性虚高：拿只用单个 benchmark 的预测去对 72 个有真实智力指数的模型回测，平均偏差是 <b>GPQA-Diamond −28.4、TerminalBench-Hard −37.6、IFBench −41.2、τ²-Bench −26.5、MMMU-Pro −14.3、HLE（旧版）−20.0、CritPT（旧版）−16.4、AA-LCR −18.4</b>；而现役考卷（FrontierCode 2.0 / TerminalBench 4.1 / HLE-Diamond / Omniscience / CritPT-v2 / AutomationBench 等）偏差都在 ±5 分内。</p>
+    <p>所以管线给每个 benchmark 单独算了实测偏差（样本 ≥30 才用），<b>旧考卷的推算值按该偏差下修</b>，现役考卷不动。只有旧考卷成绩的模型会在综合分旁标 <span class="low-tag">旧考卷</span>（误差约 ±19 分，<b>不要和现役模型按名次硬比</b>）；想只看口径一致的模型，点工具栏的「仅现役考卷」。</p>
+    <p>只有连 3 个 benchmark 都没有、或推算值落到公开范围之外的，仍标 <span class="badge b-D">D</span> 不参与排名（这类只给维度分参考）。</p>
+
+    <h2>等级 / 定位怎么定</h2>
+    <table><thead><tr><th>档</th><th>含义</th><th>判定</th></tr></thead><tbody>
+      <tr><td><span class="badge b-S">S</span></td><td>前沿旗舰</td><td>综合分全站前 8%</td></tr>
+      <tr><td><span class="badge b-A">A</span></td><td>主力旗舰</td><td>前 8%~28%</td></tr>
+      <tr><td><span class="badge b-B">B</span></td><td>通用 / 性价比</td><td>28%~68%</td></tr>
+      <tr><td><span class="badge b-C">C</span></td><td>轻量 / 端侧</td><td>其余有分模型</td></tr>
+      <tr><td><span class="badge b-D">D</span></td><td>待评测 / 特化</td><td>可用维度 &lt; 3 或已下架</td></tr>
+    </tbody></table>
+    <p><b>定位标签</b>（旗舰 / 通用 / 轻量 / 特化）由模型名后缀与规模推断：<code>ultra|max|pro|opus</code> → 旗舰；<code>flash|air|mini|lite|nano|bolt</code> → 轻量；<code>codex|reasoner|omni|vl|embed</code> → 特化。</p>
+    <p><b>参数量</b>：优先用模型卡/简介里明确写出的总参数与激活参数（MoE 会记成 <code>总/激活</code>）；没有公开数的闭源模型，用 Artificial Analysis 的规模档（tiny&lt;8B / small 8-40B / medium 40-150B / large≥150B）估中位值，并在详情里标 <span class="warn">估算</span>。</p>
+
+    <h2>成本怎么比</h2>
+    <p>同一模型常常有不止一个价格面，页面上分开列、<b>不混着算</b>：</p>
+    <ul>
+      <li><code>官方列表价</code> —— 厂商公布价（Artificial Analysis 收录）；<code>OpenRouter</code> —— 聚合商转售价；<code>OpenCode Zen</code> —— 按量付费价。三者可能一致也可能不一致（例如 GLM-5.3 官方 $1.4/$4.4，Zen 按量 $0.56/$1.76）。</li>
+      <li><code>混合 3:1</code> = (3×输入价 + 输出价) / 4 —— 按常见输入/输出 token 比例折算的“每百万 token 实际价”，用来横向比。</li>
+      <li><code>单次对话</code> = 1k 输入 + 500 输出；<code>一次 Agent 会话</code> = 30k 输入 + 5k 输出。都用<b>最便宜渠道</b>的价格算，取价渠道写在详情里。</li>
+      <li><code>OpenCode Go</code> 不按 token 卖，是“每模型每月美元额度”：详情里给出 额度 ÷ 单价 = 可跑的输入 token 量，以及折合多少次对话 / 多少次 Agent 会话。</li>
+    </ul>
+
+    <h2>热度 / 民间评价</h2>
+    <p>热度的自动化部分是 <b>Hacker News 近 180 天</b>相关帖子的条数与点赞加总（Algolia API 实时抓），只当“火不火”的参考，<b>不进能力分</b>。更细的民间口碑（公众号 / 社区长测 / 吐槽）由每周一次的人工+AI 更新任务维护，写进详情页的「民间评价」区块。</p>
+
+    <h2>更新节奏</h2>
+    <p id="croninfo">—</p>
+
+    <h2>免责</h2>
+    <p class="dimtxt">分数是相对量：同一套 benchmark 里「谁比谁强」，不代表绝对值。榜单会随上游数据与模型上下架变动；历史数据不留档，每次刷新即覆盖。</p>
+  </section>
+
+  <footer>
+    <span id="foot-l"></span>
+    <span id="foot-r"></span>
+  </footer>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="modal" id="modal">
+  <div class="mhead">
+    <div><h2 id="mtitle">—</h2><div class="sub" id="msub"></div></div>
+    <button class="mclose" id="mclose">ESC ✕</button>
+  </div>
+  <div class="mbody" id="mbody"></div>
+</div>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>

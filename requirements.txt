@@ -1,0 +1,3 @@
+# 排行榜管线 (pipeline.py) 只用 Python 标准库；
+# 口碑管线 (opinion/) 需要 requests
+requests>=2.31
