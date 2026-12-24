@@ -1,120 +1,121 @@
+English | [中文](README.zh.md)
+
+> Detailed docs under `docs/` are currently written in Chinese.
+
 # MODEL RADAR · 模型雷达
 
-把公开评测榜和社区里的真实讨论，做成一个每天自己刷新的模型选择页面。
+Turns public benchmark leaderboards and real community discussion into a single model-selection page that refreshes itself every day.
 
-线上站：**https://models.ai.libestor.top**（静态站，无登录）
+Live site: **https://models.ai.libestor.top** (static, no login; the web UI switches between 中文 / English in the header)
 
-它回答两个不同的问题，分成两个页签、两套口径，互不混算：
+It answers two different questions, split into two tabs with two methodologies that are never mixed:
 
-| 页签 | 问题 | 数据来源 |
+| Tab | Question | Data sources |
 |---|---|---|
-| **排行榜** | 考卷上谁分高 | Artificial Analysis、OpenCode Go/Zen、OpenRouter、Hacker News、博主 feed |
-| **口碑榜** | 用的人怎么说 | 多平台帖子 + 评论 → LLM 逐条打标 → 聚合 |
+| **Leaderboard** | Who scores higher on the exams | Artificial Analysis, OpenCode Go/Zen, OpenRouter, Hacker News, creator feeds |
+| **Opinion board** | What the people using it say | Multi-platform posts + comments → per-item LLM labeling → aggregation |
 
 ---
 
-## 一、排行榜（考卷分）
+## 1. Leaderboard (benchmark scores)
 
-- **综合分** = `0.45×AA智力指数(归一) + 0.18×编码 + 0.15×推理 + 0.12×Agent + 0.06×长上下文 + 0.04×指令`。
-  每个 benchmark 先做 5%–95% 分位截断的 min-max；覆盖模型 < 6 个的 benchmark 丢弃；维度缺失用智力指数回填。
-- **等级**按全站分位：前 8% = S，8–28% = A，28–68% = B，其余 = C；数据不足 = D。
-- **推算（≈）**：AA 未收录智力指数的模型，用「分位数映射」推算——先算每个 benchmark 与已收录模型智力指数的相关性（>0.15 才用），
-  按相关性加权模型在各 benchmark 上的百分位，再映射回智力指数分布（不外推），留一法回测给出 MAE，页面上带 `≈`。
-- **跨代考卷校准**：AA 换过几轮考卷，同一套映射在退役/饱和考卷上会系统性虚高，因此对每个 benchmark 单独回测 bias（样本 ≥30 才用），只给旧考卷的推算值做校正，并按命中现役考卷数标注置信度。
-- **分区**：主榜（AA 实测，或 ≥3 项现役考卷并据此推算）正常排名；只有旧考卷/不足 3 项现役考卷的进垫底区续排并标注「口径不同」；一项都没有的不给分。
-- **价格**：三个价格面分开列，不混算；只保留一个派生物——订阅额度 ÷ 目录单价 = 可跑输入 token（用该订阅目录自己的单价）。
-- **发布日**：官方博客/文档 → OpenRouter `created` → HuggingFace 模型卡 → 同代际估算（标 `估`）→ `—`，不猜。
+- **Composite score** = `0.45×AA Intelligence Index (normalized) + 0.18×coding + 0.15×reasoning + 0.12×Agent + 0.06×long-context + 0.04×instruction`.
+  Each benchmark is first min-max normalized with 5%–95% percentile clipping; benchmarks covering < 6 models are dropped; missing dimensions are backfilled with the Intelligence Index.
+- **Tier** by site-wide percentile: top 8% = S, 8–28% = A, 28–68% = B, the rest = C; insufficient data = D.
+- **Estimates (≈)**: for models AA has no Intelligence Index for, use "percentile mapping" — compute each benchmark's correlation with the Intelligence Index of catalogued models (use only > 0.15), weight the model's percentile on each benchmark by correlation, then map back into the Intelligence Index distribution (no extrapolation); leave-one-out backtesting gives the MAE, shown with `≈` on the page.
+- **Cross-generation calibration**: AA has rotated benchmark sets several times and the same mapping systematically overestimates on retired/saturated benchmarks, so a bias is backtested per benchmark (used only with ≥ 30 samples) and applied only to estimates from legacy benchmarks; confidence is labelled by how many current benchmarks are hit.
+- **Zones**: the main board (AA-measured, or ≥ 3 current benchmarks and estimated from them) ranks normally; models with only legacy benchmarks or fewer than 3 current benchmarks go to a bottom zone, still ranked, marked "different methodology"; models with none are not scored.
+- **Prices**: three price surfaces are listed separately and never blended; only one derived value is kept — subscription quota ÷ catalog unit price = runnable input tokens (using that subscription catalog's own unit price).
+- **Release date**: official blog/docs → OpenRouter `created` → HuggingFace model card → same-generation estimate (marked `est.`) → `—`, no guessing.
 
-## 二、口碑榜（社区主观评价）
+## 2. Opinion board (community subjective evaluation)
 
-四道漏斗，每道都在控制成本与噪声：
+Four funnels, each controlling cost and noise:
 
-1. **清洗**：过短（<12 字）、含带货词（抽奖/返现/优惠券）丢弃；SimHash(64bit) 汉明距离 ≤3 判重（分带 LSH 加速），跨平台去重。
-2. **实体识别**：只在命中模型词典（由榜单模型名自动生成别名）的帖子上跑 LLM；别名取「品牌+版本+型号」拼接，不收 `pro/mini/flash` 这类通用词。
-3. **打标**：LLM 批量（10 条/次，`thinking:false`，并发 6，直连上游）输出严格 JSON：模型 / 任务 / 态度 stance(-1~1) / 强度 / 方面 / 原句 / 置信度。结果按文本 hash 缓存，重跑不重复付费。评论作为独立记录进同一管线。
-4. **聚合**（每条 模型×任务 独立算）：
+1. **Cleaning**: drop posts that are too short (< 12 characters) or contain promo words (giveaways/cashback/coupons); SimHash (64-bit) Hamming distance ≤ 3 dedupe (banded LSH acceleration), cross-platform.
+2. **Entity recognition**: run the LLM only on posts that hit the model dictionary (aliases generated automatically from leaderboard model names); aliases join "brand+version+model", excluding generic words like `pro/mini/flash`.
+3. **Labeling**: LLM in batches (10 posts per call, `thinking:false`, concurrency 6, direct to upstream) outputs strict JSON: model / task / stance (−1..1) / intensity / aspect / quote / confidence. Results are cached by text hash so reruns are not charged twice. Comments enter the same pipeline as independent records.
+4. **Aggregation** (computed per model × task):
 
 ```
-s = stance × intensity                                  单条态度
-w = min(1 + log1p(赞 + 2×评论 + 0.02×播放), 4)           互动热度对数压缩
-d = 0.5^(天数/60)                                       60 天半衰期
-μ = Σ(w·conf·d·s) / (Σ(w·conf·d) + 6)                   先验 6
+s = stance × intensity                                  single-item attitude
+w = min(1 + log1p(likes + 2×comments + 0.02×views), 4)   log-compressed engagement
+d = 0.5^(days/60)                                       60-day half-life
+μ = Σ(w·conf·d·s) / (Σ(w·conf·d) + 6)                   prior 6
 score = 50 + 50μ                                        ci = 1.96σ/√n_eff
-争议度 = 2·min(正权重, 反权重) / (正+反)，按各任务 n_eff 加权
+controversy = 2·min(pos weight, neg weight) / (pos+neg), weighted by each task's n_eff
 ```
 
-护栏：`n_eff < 8` 不排名（只标样本不足）；同作者对同模型只计最强一条；统计单元是具体型号，不做家族聚合；
-超过 400 天的型号不进榜；证据只保留「平台 · 日期 · 原句 · 原文链接」，隐去作者昵称并打码 `@`。
+Guardrails: `n_eff < 8` is not ranked (only "insufficient sample"); for the same author and model only the strongest item counts; the statistical unit is the concrete model, never family aggregation; models older than 400 days are excluded from the board; evidence keeps only "platform · date · quote · original link", author nicknames are removed and `@` handles are masked.
 
-**历史榜**：打标结果按 `created_at` 切月/周（共 60 个时段）写入 SQLite 追溯库（`state/trace.db`，只追加），导出 `data/opinion-history/`。
+**History boards**: labeled results are bucketed by `created_at` into months/weeks (60 periods in total) into a SQLite trace store (`state/trace.db`, append-only) and exported to `data/opinion-history/`.
 
 ---
 
-## 目录结构
+## Layout
 
 ```
-pipeline.py                排行榜：采集 → 聚合 → 算分 → 发布（纯 stdlib，单文件）
+pipeline.py                leaderboard: collect → aggregate → score → publish (stdlib only, single file)
 opinion/
-  pipeline.py              口碑榜：读库 → 清洗去重 → 认模型 → 打标 → 聚合 → data/opinion.json
-  label.py                 批量打标（LLM，JSON 缓存，失败二分重试 + 截断抢救）
-  aggregate.py             态度聚合、有效样本、置信区间、争议度
-  entities.py              模型别名与实体匹配
-  normalize.py             模型名碎片合并与归一
-  text.py                  清洗 / 去重
-  history.py               周/月历史榜生成
-  trace.py                 追溯库（SQLite，只追加 upsert）与导出
-  db.py                    posts / comments 表结构（采集端另一项目，schema 兼容即可）
-site/                      前端：index.html / app.js / style.css（原生 JS，无构建）
-deploy/nginx.conf          nginx server block 示例
-scripts/regen_opencode.py  只重算单个数据源
-data/                      每次运行的产物（不入库，见 .gitignore）
-state/                     缓存与 SQLite（不入库）
+  pipeline.py              opinion board: read db → clean/dedupe → match models → label → aggregate → data/opinion.json
+  label.py                 batch labeling (LLM, JSON cache, binary-split retry on failure, truncation salvage)
+  aggregate.py             attitude aggregation, effective sample size, confidence intervals, controversy
+  entities.py              model aliases and entity matching
+  normalize.py             model-name fragment merging and normalization
+  text.py                  cleaning / dedupe
+  history.py               weekly/monthly history boards
+  trace.py                 trace store (SQLite, append-only upsert) and export
+  db.py                    posts / comments schema (collector is another project; schema compatible)
+site/                      frontend: index.html / app.js / style.css (vanilla JS, no build)
+deploy/nginx.conf          example nginx server block
+scripts/regen_opencode.py  recompute one data source only
+data/                      per-run outputs (not committed, see .gitignore)
+state/                     caches and SQLite (not committed)
 ```
 
-## 快速开始
+## Quick start
 
 ```bash
-# 排行榜（纯标准库）
-python3 pipeline.py --skip-hn        # 复用 HN 缓存重建
-python3 -m http.server 8000 -d site  # 预览 http://localhost:8000
+# leaderboard (stdlib only)
+python3 pipeline.py --skip-hn        # rebuild reusing HN cache
+python3 -m http.server 8000 -d site  # preview http://localhost:8000
 
-# 口碑榜（需要 state/social.db 里有 posts/comments 表，见 opinion/db.py）
+# opinion board (needs posts/comments tables in state/social.db, see opinion/db.py)
 pip install -r requirements.txt
-export OPENCODE_API_KEY=...          # 打标用，OpenAI 兼容接口
-python3 -m opinion.pipeline --all    # 产出 data/opinion.json
-python3 -m opinion.history           # 周/月历史榜
-python3 -m opinion.trace --all       # 追溯库
+export OPENCODE_API_KEY=...          # for labeling, OpenAI-compatible endpoint
+python3 -m opinion.pipeline --all    # outputs data/opinion.json
+python3 -m opinion.history           # weekly/monthly history boards
+python3 -m opinion.trace --all       # trace store
 ```
 
-## 环境变量
+## Environment variables
 
-| 变量 | 用途 |
+| Variable | Purpose |
 |---|---|
-| `OPENCODE_API_KEY` | 打标 + 拉 OpenCode Go 目录（缺它排行榜仍可用，只是没有订阅额度信息） |
-| `OPENCODE_ENV_FILE` | 可选：指向一个含 `PROXY_UPSTREAM_API_KEY=` 的 dotenv 文件 |
-| `MODEL_RADAR_LIST` | 口碑模块读取的模型清单，默认 `data/list.json` |
-| `PUBLISH_DIR` | 发布目录（默认 `/var/www/model-radar`，可写时自动同步） |
+| `OPENCODE_API_KEY` | Labeling + fetching the OpenCode Go catalog (the leaderboard still works without it, just without subscription quota info) |
+| `OPENCODE_ENV_FILE` | Optional: path to a dotenv file containing `PROXY_UPSTREAM_API_KEY=` |
+| `MODEL_RADAR_LIST` | Model list read by the opinion module, defaults to `data/list.json` |
+| `PUBLISH_DIR` | Publish directory (defaults to `/var/www/model-radar`, auto-synced when writable) |
 
-仓库内不含任何凭证，也不含抓取到的数据。
+The repository contains no credentials and no scraped data.
 
-## 部署
+## Deployment
 
-`deploy/nginx.conf` 是线上使用的 server block 示例：TLS、`/data/` 只接受同源 `Sec-Fetch-Site: same-origin` 的请求、
-UA 黑名单、限流。`pipeline.py` 发布时会把 `site/*` 与 `data/*.json` 同步到 `PUBLISH_DIR`。
+`deploy/nginx.conf` is the example server block used in production: TLS, `/data/` only accepts same-origin requests with `Sec-Fetch-Site: same-origin`, a UA blacklist, rate limiting. On publish, `pipeline.py` syncs `site/*` and `data/*.json` to `PUBLISH_DIR`.
 
-## 自动化形态
+## Automation shape
 
-- **每日纯脚本**：全量重抓 → 重建 → 发布，成功静默、失败才告警；顺手把「新模型 + 数据不全」写成待办。
-- **条件触发的 AI 任务**：待办为 0 直接结束；不为 0 才最多挑 3 个模型去搜评测、补长文与参数量，写入 `data/curated.json` 后重建。
-- 人工/自动修正统一写 `data/curated.json`，不直接改 `data/models.json`（会被下次采集覆盖）。
+- **Daily script-only job**: full refetch → rebuild → publish; silent on success, alerts only on failure; it also writes "new models + incomplete data" as a to-do list.
+- **Conditionally triggered AI job**: exits immediately if the to-do list is empty; otherwise picks at most 3 models to search for reviews, long-form write-ups and parameter counts, writes `data/curated.json` and rebuilds.
+- Manual/automatic fixes all go to `data/curated.json`; never edit `data/models.json` directly (it gets overwritten by the next fetch).
 
-## 边界
+## Boundaries
 
-- 数据来自公开接口与公开页面，仅做聚合与换算，不创造数据；推算值均带 `≈` 并附误差说明。
-- 口碑是**主观样本的统计**，不是产品质量结论；样本不足的模型不排名。
-- 抓取请遵守各站点条款与频率限制；引用评测内容请回到原文链接。
-- 本项目不构成任何选型或采购建议。
+- Data comes from public APIs and public pages; the project only aggregates and converts, it does not create data. Estimated values carry `≈` with an error note.
+- Opinion is **statistics over subjective samples**, not a conclusion about product quality; models with too few samples are not ranked.
+- Scraping must respect each site's terms and rate limits; cite the original link when referencing reviews.
+- This project is not a selection or procurement recommendation.
 
 ## License
 
-[MITNC-1.0](LICENSE) — MIT + NO CLAUDE。可自由使用、修改、分发；不得授权给 Anthropic 及其关联方使用。
+[MITNC-1.0](LICENSE) — MIT + NO CLAUDE. Free to use, modify and distribute; may not be licensed to Anthropic and its affiliates.
