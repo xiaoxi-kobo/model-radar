@@ -1456,9 +1456,9 @@ def publish():
     if os.path.isdir(PUBLISH_DIR) and os.access(PUBLISH_DIR, os.W_OK):
         stamp = datetime.now(CST).strftime("%Y%m%d%H%M")
         html = open(os.path.join(site, "index.html"), encoding="utf-8").read()
-        html = re.sub(r'(app\.js|style\.css)(\?v=[^"\']*)?', lambda m: f"{m.group(1)}?v={stamp}", html)
+        html = re.sub(r'(app\.js|i18n\.js|style\.css)(\?v=[^"\']*)?', lambda m: f"{m.group(1)}?v={stamp}", html)
         open(os.path.join(PUBLISH_DIR, "index.html"), "w", encoding="utf-8").write(html)
-        for name in ("app.js", "style.css"):
+        for name in ("app.js", "i18n.js", "style.css"):
             shutil.copyfile(os.path.join(site, name), os.path.join(PUBLISH_DIR, name))
         os.makedirs(os.path.join(PUBLISH_DIR, "data"), exist_ok=True)
         for name in os.listdir(data):

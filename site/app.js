@@ -102,7 +102,7 @@ function renderRows() {
       <td><span class="mname">${esc(m.name)}</span>${m.open_weights ? ' <span class="ow">OPEN</span>' : ""}${m.opencode?.go ? ' <span class="go-tag">GO</span>' : ""}${m.is_new ? ' <span class="new-tag">NEW</span>' : ""}${m.rank_global ? "" : ' <span class="dim" title="榜单数据不足 3 项，暂不排名">评测中</span>'}${m.deprecated ? ' <span class="dim">(下架)</span>' : ""}</td>
       <td class="vend hide-s">${esc(m.vendor)}</td>
       <td class="hide-s num dim">${relCell(m)}</td>
-      <td>${tierBadge(m.tier)}<span class="pos">${esc(m.position || "")}${m.size_class ? " · " + m.size_class : ""}</span></td>
+      <td>${tierBadge(m.tier)}<span class="pos">${esc(MR.pos(m.position))}${m.size_class ? " · " + MR.size(m.size_class) : ""}</span></td>
       <td class="hide-s num">${fpar(m)}</td>
       <td class="hide-s num dim">${fctx(m.ctx)}</td>
       <td class="hide-s num dim">${fp(m.price?.in)}·${fp(m.price?.out)}${m.cost?.cheapest ? ' <span class="go-tag" title="' + esc((m.cost.providers?.[m.cost.cheapest] || {}).label || "有渠道更便宜") + ' 更便宜">省</span>' : ""}</td>
@@ -136,7 +136,7 @@ function renderVendors() {
   const grid = $("#vgrid"); grid.innerHTML = "";
   shown.forEach(({ v, ms, n }) => {
     const card = el("div", "vcard");
-    card.innerHTML = `<h3>${esc(v)} <small>${n} 个模型 · 最高 ${num(ms[0]?.composite ?? 0, 1)}</small></h3>`;
+    card.innerHTML = `<h3>${esc(v)} <small>${MR.t(`${n} 个模型 · 最高 ${num(ms[0]?.composite ?? 0, 1)}`, `${n} models · top ${num(ms[0]?.composite ?? 0, 1)}`)}</small></h3>`;
     ms.slice(0, S.vendorAll ? 99 : 7).forEach(m => {
       const row = el("div", "vrow");
       row.innerHTML = `<span class="dim">${m.rank_in_vendor || "·"}</span>
@@ -147,7 +147,7 @@ function renderVendors() {
       card.appendChild(row);
     });
     if (n > 7 && !S.vendorAll) {
-      const more = el("div", "tagline", `+${n - 7} 个 —— 切到「全局总榜」按厂商筛`);
+      const more = el("div", "tagline", MR.t(`+${n - 7} 个 —— 切到「全局总榜」按厂商筛`, `+${n - 7} more — switch to Overall leaderboard to filter by vendor`));
       card.appendChild(more);
     }
     grid.appendChild(card);
@@ -162,7 +162,7 @@ function renderGo() {
   const maxq = Math.max(...quotas, 0);
   const stats = $("#gostats");
   stats.innerHTML = `
-    <div class="kpi"><div class="lab">GO 目录模型</div><div class="val">${g.length}</div><div class="sub">其中 ${g.filter(x => x.type === "chat").length} 个 chat / ${g.filter(x => x.type !== "chat").length} 个其它类型</div></div>
+    <div class="kpi"><div class="lab">GO 目录模型</div><div class="val">${g.length}</div><div class="sub">${MR.t(`其中 ${g.filter(x => x.type === "chat").length} 个 chat / ${g.filter(x => x.type !== "chat").length} 个其它类型`, `${g.filter(x => x.type === "chat").length} chat / ${g.filter(x => x.type !== "chat").length} other types`)}</div></div>
     <div class="kpi"><div class="lab">最大单模型月额度 (Go)</div><div class="val">$${maxq}</div><div class="sub">${esc(g.find(x => (x.quota?.go || 0) === maxq)?.name || "")}</div></div>
     <div class="kpi"><div class="lab">全部模型额度相加</div><div class="val">$${tot}</div><div class="sub">仅作规模参考 · 额度互相独立不可挪用</div></div>
     <div class="kpi"><div class="lab">套餐</div><div class="val">Go $10 / Plus $40</div><div class="sub">Teams $20/人 · 5h=20% 周=50% 月=100%</div></div>
@@ -249,7 +249,7 @@ async function renderCompare(a, bId) {
   const rows = [];
   const push = (label, va, vb, dv) => rows.push(`<tr><td class="dim">${label}</td><td class="num">${va}</td><td class="num">${vb}</td><td class="num ${dv && dv[0] === "+" ? "score" : ""}">${dv || "—"}</td>`);
   push("综合分", num(a.composite, 1), num(b.composite, 1), dlt(a.composite, b.composite));
-  push("等级 / 定位", `${a.tier} ${a.position || ""}`, `${b.tier} ${b.position || ""}`, "");
+  push(MR.t("等级 / 定位", "Tier / position"), `${a.tier} ${MR.pos(a.position)}`, `${b.tier} ${MR.pos(b.position)}`, "");
   push("智力指数", fmtII(a), fmtII(b), dlt(a.aa?.ii ?? a.ii_est?.value, b.aa?.ii ?? b.ii_est?.value));
   push("参数（总）", a.params?.total_b ? num(a.params.total_b, 0) + "B" : "—", b.params?.total_b ? num(b.params.total_b, 0) + "B" : "—", "");
   push("上下文", fctx(a.ctx), fctx(b.ctx), "");
@@ -331,7 +331,7 @@ async function openDetail(listItem) {
 
 function detailHtml(m) {
   $("#mtitle").textContent = m.name;
-  $("#msub").innerHTML = `${esc(m.vendor)} · ${tierBadge(m.tier)} ${esc(m.position || "")}${m.size_class ? " · " + m.size_class + "模型" : ""} · ${m.open_weights ? "开源权重" : "闭源"}${m.reasoning ? " · 推理模型" : ""}`;
+  $("#msub").innerHTML = `${esc(m.vendor)} · ${tierBadge(m.tier)} ${esc(MR.pos(m.position))}${m.size_class ? " · " + MR.size(m.size_class) + " " + MR.t("模型", "model") : ""} · ${m.open_weights ? "开源权重" : "闭源"}${m.reasoning ? " · 推理模型" : ""}`;
   const dims = (m.scores || {}).dims || {};
   const raw = (m.aa || {}).scores || {};
   const variants = m.variants || [];
@@ -417,7 +417,7 @@ function renderNew() {
   if (cbox) cbox.innerHTML = cr.length
     ? "跟着的博主：" + cr.map(c => `<a href="${esc((c.platforms || [])[0]?.url || "#")}" target="_blank" rel="noopener">${esc(c.name)}</a> <span class="dim">(${esc((c.tags || []).join("·"))})</span>`).join(" · ")
     : "";
-  $("#newmeta").textContent = `登记 ${REG.counts?.total || 0} 个模型 · 近 ${REG.new_days || 14} 天新增 ${REG.counts?.new || 0} 个`;
+  $("#newmeta").textContent = MR.t(`登记 ${REG.counts?.total || 0} 个模型 · 近 ${REG.new_days || 14} 天新增 ${REG.counts?.new || 0} 个`, `Tracked ${REG.counts?.total || 0} models · ${REG.counts?.new || 0} new in the last ${REG.new_days || 14} days`);
   if (!list.length) {
     tb.innerHTML = `<tr><td colspan="7" class="empty">基线已建立（${esc((REG.generated_at || "").slice(0, 10))}）——今天没有新模型。<br>
       从下一个交易日开始，新出现的模型会自动进入这里，并在拿到第一项 benchmark 后直接上榜。</td></tr>`;
@@ -459,14 +459,14 @@ function renderMethod() {
   };
   $("#srctable").innerHTML = Object.entries(rows).map(([k, v]) => {
     const s = src[k] || {};
-    return `<tr><td>${v[0]}</td><td>${v[1]}${s.models ? ` <span class="dim">(${s.models} 条)</span>` : ""}</td>
+    return `<tr><td>${v[0]}</td><td>${v[1]}${s.models ? MR.t(` <span class="dim">(${s.models} 条)</span>`, ` <span class="dim">(${s.models} entries)</span>`) : ""}</td>
       <td><a href="${esc(s.url || "#")}" target="_blank" rel="noopener">↗ ${esc((s.url || "").replace(/^https?:\/\//, "").slice(0, 34))}</a></td></tr>`;
   }).join("");
   $("#weightlist").innerHTML = Object.entries(WEIGHTS).filter(([, w]) => w > 0).map(([k, w]) =>
     `<li>${k === "ii" ? "AA 智力指数（综合多项公开评测的聚合）" : DIMS_LABEL[k]} —— 权重 <code>${(w * 100).toFixed(0)}%</code></li>`).join("");
   $("#croninfo").innerHTML = "每日 10:05 由服务器上的纯脚本任务全量重抓并重建本页（不消耗模型额度）；每周一次人工 + AI 的评测更新任务补「精选评测 / 民间口碑 / 参数量估算」。两处任务都跑在同一台服务器上，写入即生效。";
   const c = META.counts || {};
-  $("#foot-l").innerHTML = `<span class="led"></span>generated ${esc((META.generated_at || "").replace("T", " "))} · ${c.models || 0} 模型 / ${c.ranked || 0} 有分 / ${c.vendors || 0} 厂商 · Go ${c.go_catalog || 0} 条`;
+  $("#foot-l").innerHTML = MR.t(`<span class="led"></span>generated ${esc((META.generated_at || "").replace("T", " "))} · ${c.models || 0} 模型 / ${c.ranked || 0} 有分 / ${c.vendors || 0} 厂商 · Go ${c.go_catalog || 0} 条`, `<span class="led"></span>generated ${esc((META.generated_at || "").replace("T", " "))} · ${c.models || 0} models / ${c.ranked || 0} ranked / ${c.vendors || 0} vendors · Go ${c.go_catalog || 0} entries`);
   $("#foot-r").innerHTML = `数据源：Artificial Analysis · OpenCode · OpenRouter · Hacker News`;
 }
 
@@ -539,7 +539,7 @@ function renderOpinion() {
     };
     tb.appendChild(tr);
   });
-  $("#opmeta").textContent = `样本 ${OPINION.posts_used || 0} 条帖子 · 生成于 ${(OPINION.generated_at || "").replace("T", " ")}`;
+  $("#opmeta").textContent = MR.t(`样本 ${OPINION.posts_used || 0} 条帖子 · 生成于 ${(OPINION.generated_at || "").replace("T", " ")}`, `Posts: ${OPINION.posts_used || 0} · generated ${(OPINION.generated_at || "").replace("T", " ")}`);
 }
 
 async function boot() {
@@ -585,7 +585,7 @@ async function boot() {
     S.tiers.has(t) ? S.tiers.delete(t) : S.tiers.add(t);
     ch.classList.toggle("on", S.tiers.has(t)); renderRows();
   });
-  $("#vendorAll").onclick = e => { S.vendorAll = !S.vendorAll; e.target.textContent = S.vendorAll ? "只看主要厂商" : "展开全部厂商"; renderVendors(); };
+  $("#vendorAll").onclick = e => { S.vendorAll = !S.vendorAll; e.target.textContent = S.vendorAll ? MR.t("只看主要厂商", "Main vendors only") : MR.t("展开全部厂商", "Show all vendors"); renderVendors(); };
   document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
     document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
