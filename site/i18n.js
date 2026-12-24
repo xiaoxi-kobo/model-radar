@@ -363,7 +363,20 @@
     ["工作日高峰（北京 09:00-12:00 / 14:00-18:00）单价 ×2", "weekday peak (Beijing 09:00–12:00 / 14:00–18:00): unit price ×2"],
     ["AA 未收录智力指数：只给维度分参考，不参与总榜排名", "No AA Intelligence Index: dimension scores only, not ranked overall"],
     ["有渠道更便宜", "cheaper channel available"],
-    ["榜单数据不足 3 项，暂不排名", "fewer than 3 benchmarks — not ranked yet"]
+    ["榜单数据不足 3 项，暂不排名", "fewer than 3 benchmarks — not ranked yet"],
+    ["省", "Save"],
+    ["训练", "trained"],
+    ["不训练", "not trained"],
+    ["留存", "retained"],
+    ["载入中…", "Loading…"],
+    ["不训练 · ZDR", "not trained · ZDR"],
+    ["不训练 · ", "not trained · "],
+    ["训练 · ZDR", "trained · ZDR"],
+    ["详情加载失败，刷新重试。", "Failed to load details; refresh and retry."],
+    ["智力指数为推算值（按同类 benchmark 分位映射），不是 AA 实测", "Intelligence Index is estimated (percentile mapping across similar benchmarks), not AA-measured"],
+    ["博主已经在聊，榜单还没收录", "creators are talking about it; not on the board yet"],
+    ["有效样本不足", "insufficient effective samples"],
+    [" 更便宜", " is cheaper"]
   ];
 
   // 混合了数值的句子片段（应用前会先把空白折叠成单空格）
@@ -430,8 +443,7 @@
     ["开源权重", "open weights"],
     ["闭源", "closed weights"],
     [" · 推理模型", " · reasoning model"],
-    [" 估", " est."],
-    [" 训练", " training"]
+    [" 估", " est."]
   ];
 
   const normKey = s => String(s).replace(/\s+/g, "");
@@ -439,7 +451,7 @@
   const FRAG = FRAG_LIST.slice().sort((a, b) => b[0].length - a[0].length);
 
   const ATTRS = ["title", "placeholder", "aria-label", "alt", "content"];
-  const SKIP_SEL = "script,style,a,.evrow,.meta,.evrow td,code";
+  const SKIP_SEL = "script,style,a,.evrow,.meta,.evrow td";
 
   let stored = null;
   try { stored = localStorage.getItem("mr-lang"); } catch (e) {}
@@ -485,6 +497,7 @@
 
   function doAttr(el, name) {
     if (!el || el.nodeType !== 1) return;
+    if (el.id === "langToggle") return;
     if (el.matches && el.matches("a")) return;
     const v = el.getAttribute(name);
     if (v == null) return;
@@ -513,6 +526,8 @@
     texts.forEach(doText);
     const els = root.querySelectorAll ? root.querySelectorAll("[title],[placeholder],[aria-label],[alt]") : [];
     els.forEach(el => { for (const a of ["title", "placeholder", "aria-label", "alt"]) if (el.hasAttribute(a)) doAttr(el, a); });
+    const md = root.querySelector && root.querySelector('meta[name="description"]');
+    if (md) doAttr(md, "content");
   }
 
   let busy = false;
@@ -562,16 +577,26 @@
 
   function refreshApp() {
     try {
-      if (typeof closeDetail === "function") closeDetail();
       if (typeof S === "undefined") return;
-      const t = S.tab;
-      if (t === "overview" && typeof renderRows === "function") renderRows();
-      else if (t === "vendors" && typeof renderVendors === "function") renderVendors();
-      else if (t === "go" && typeof renderGo === "function") renderGo();
-      else if (t === "new" && typeof renderNew === "function") renderNew();
-      else if (t === "opinion" && typeof renderOpinion === "function") renderOpinion();
-      else if (t === "method" && typeof renderMethod === "function") renderMethod();
-      if (typeof renderMethod === "function") renderMethod();   // footer / cron info 亦为双语模板
+      // 恢复所有已渲染过的视图，并保持详情弹窗打开
+      const openItem = document.querySelector("#modal.on") ? window.__mrDetail : null;
+      const cmpVal = openItem ? ((document.getElementById("cmpSel") || {}).value || "") : "";
+      if (typeof renderRows === "function") renderRows();
+      if (typeof DATA !== "undefined" && DATA.length && typeof renderVendors === "function") renderVendors();
+      if (typeof LAZY !== "undefined") {
+        if (LAZY.go && typeof renderGo === "function") renderGo();
+        if (LAZY.new && typeof renderNew === "function") renderNew();
+        if (LAZY.opinion && typeof renderOpinion === "function") renderOpinion();
+      }
+      if (typeof renderMethod === "function") renderMethod();
+      const va = document.getElementById("vendorAll");
+      if (va) va.textContent = S.vendorAll ? MR.t("只看主要厂商", "Main vendors only") : MR.t("展开全部厂商", "Show all vendors");
+      if (openItem && typeof openDetail === "function") {
+        Promise.resolve(openDetail(openItem)).then(full => {
+          const sel = document.getElementById("cmpSel");
+          if (cmpVal && sel && full) { sel.value = cmpVal; if (typeof renderCompare === "function") renderCompare(full, cmpVal); }
+        });
+      }
     } catch (e) {}
   }
 
@@ -604,7 +629,7 @@
     b.type = "button";
     b.onclick = () => setLang(LANG === "zh" ? "en" : "zh");
     const st = document.createElement("style");
-    st.textContent = "#langToggle{position:fixed;top:14px;right:14px;z-index:60;background:rgba(10,14,20,.85);color:var(--cyan,#38bdf8);border:1px solid rgba(56,189,248,.35);border-radius:999px;padding:4px 12px;font-size:12px;letter-spacing:1px;cursor:pointer;backdrop-filter:blur(6px)}#langToggle:hover{border-color:var(--cyan,#38bdf8);color:#fff}";
+    st.textContent = "#langToggle{position:fixed;top:14px;right:14px;z-index:40;background:rgba(10,14,20,.85);color:var(--cyan,#38bdf8);border:1px solid rgba(56,189,248,.35);border-radius:999px;padding:4px 12px;font-size:12px;letter-spacing:1px;cursor:pointer;backdrop-filter:blur(6px)}#langToggle:hover{border-color:var(--cyan,#38bdf8);color:#fff}";
     document.head.appendChild(st);
     document.body.appendChild(b);
     updateBtn();

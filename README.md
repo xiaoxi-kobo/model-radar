@@ -1,6 +1,5 @@
 English | [中文](README.zh.md)
 
-> Detailed docs under `docs/` are currently written in Chinese.
 
 # MODEL RADAR · 模型雷达
 

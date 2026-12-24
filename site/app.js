@@ -1,4 +1,5 @@
 /* MODEL RADAR — 前端渲染 */
+window.MR = window.MR || { lang: "zh", t: (zh) => zh, pos: (s) => s || "", size: (s) => s || "" };
 const DIMS_ORDER = ["reason", "code", "agent", "instruct", "longctx", "knowledge"];
 const DIMS_LABEL = { reason: "推理", code: "编码", agent: "Agent/工具", instruct: "指令遵循", longctx: "长上下文", knowledge: "知识/多模态" };
 const WEIGHTS = { ii: .45, reason: .15, code: .18, agent: .12, instruct: .04, longctx: .06, knowledge: 0 };
@@ -10,6 +11,12 @@ const S = { tab: "overview", q: "", vendor: "", tiers: new Set(), ow: false, go:
 const hasCurrent = m => m.ii_source === "measured" || ((m.ii_est || {}).n_current || 0) > 0;
 
 const $ = s => document.querySelector(s);
+function priceTip(m) {
+  const p = (m.cost && m.cost.providers && m.cost.providers[m.cost.cheapest]) || {};
+  let label = p.label || "";
+  label = label ? label.replace("按量", MR.lang === "en" ? " pay-as-you-go" : "按量") : MR.t("有渠道", "a channel");
+  return label + MR.t(" 更便宜", " is cheaper");
+}
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const num = (v, d = 1) => v == null ? "—" : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
@@ -105,7 +112,7 @@ function renderRows() {
       <td>${tierBadge(m.tier)}<span class="pos">${esc(MR.pos(m.position))}${m.size_class ? " · " + MR.size(m.size_class) : ""}</span></td>
       <td class="hide-s num">${fpar(m)}</td>
       <td class="hide-s num dim">${fctx(m.ctx)}</td>
-      <td class="hide-s num dim">${fp(m.price?.in)}·${fp(m.price?.out)}${m.cost?.cheapest ? ' <span class="go-tag" title="' + esc((m.cost.providers?.[m.cost.cheapest] || {}).label || "有渠道更便宜") + ' 更便宜">省</span>' : ""}</td>
+      <td class="hide-s num dim">${fp(m.price?.in)}·${fp(m.price?.out)}${m.cost?.cheapest ? ' <span class="go-tag" title="' + esc(priceTip(m)) + '">' + MR.t("省", "Save") + '</span>' : ""}</td>
       <td class="hide-s num dim">${m.speed?.tps ? Math.round(m.speed.tps) : "—"}</td>
       <td class="hide-s">${heatCell(m.heat)}</td>
       <td><div style="display:flex;align-items:center;gap:8px"><span class="score">${m.ii_source === "predicted" ? '<span class="warn" title="智力指数为推算值（按同类 benchmark 分位映射），不是 AA 实测">≈</span>' : ""}${lowTag(m)}${sc == null ? "—" : num(sc, 1)}</span>
@@ -211,7 +218,7 @@ function costSection(m) {
   }).join("");
   const cheaper = (c.cheaper || []).map(k => c.providers[k]);
   const go = c.go ? `<div class="note">
-      <b>OpenCode Go 订阅内</b> · 月额度 $${c.go.quota_go}（Plus $${c.go.quota_plus} / Teams $${c.go.quota_teams}）·
+      <b>${MR.t("OpenCode Go 订阅内", "Included in OpenCode Go")}</b> · 月额度 $${c.go.quota_go}（Plus $${c.go.quota_plus} / Teams $${c.go.quota_teams}）·
       按目录价 $${fp(c.go.price_in)}/$${fp(c.go.price_out)} 计，$ ${c.go.quota_go} 约合 <b>${c.go.cap_in_m_tokens ?? "—"}M 输入 token</b>
       <span class="dim">（各模型额度独立、不可挪用；5h=20% / 周=50% / 月=100%）</span></div>` : "";
   return `<div class="sect"><h4>价格（$/百万 token，官方价为主）</h4>
@@ -317,6 +324,7 @@ async function loadDetail(id) {
 }
 
 async function openDetail(listItem) {
+  window.__mrDetail = listItem;
   $("#mask").classList.add("on"); $("#modal").classList.add("on"); document.body.classList.add("lock");
   $("#mtitle").textContent = listItem.name;
   $("#msub").textContent = "载入中…";
@@ -327,6 +335,7 @@ async function openDetail(listItem) {
   const cmpSel = $("#cmpSel");
   if (cmpSel) cmpSel.onchange = e => renderCompare(full, e.target.value);
   $("#modal").scrollTop = 0;
+  return full;
 }
 
 function detailHtml(m) {
@@ -355,7 +364,7 @@ function detailHtml(m) {
   const benchRows = benchKeys.map(k => `<tr><td class="dim">${esc(k)}</td><td class="num">${raw[k] <= 1 ? (raw[k] * 100).toFixed(1) + "%" : num(raw[k], 2)}</td></tr>`).join("");
 
   const hn = (heat.top || []).map(t => `<li><a href="${esc(t.url || t.hn)}" target="_blank" rel="noopener">${esc(t.title)}</a>
-      <div class="meta">${esc(t.date || "")} · ${(t.points || 0).toLocaleString()} points · ${(t.comments || 0).toLocaleString()} comments · <a href="${esc(t.hn)}" target="_blank" rel="noopener">HN 讨论</a></div></li>`).join("")
+      <div class="meta">${esc(t.date || "")} · ${(t.points || 0).toLocaleString()} points · ${(t.comments || 0).toLocaleString()} comments · <a href="${esc(t.hn)}" target="_blank" rel="noopener">${MR.t("HN 讨论", "HN thread")}</a></div></li>`).join("")
     || '<li class="dim">近 180 天没抓到相关讨论（冷门或名字差异）</li>';
 
   const curList = cur.map(a => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>
@@ -379,7 +388,7 @@ function detailHtml(m) {
             <span class="k">TTFT（含思考）</span><span class="v">${m.speed?.ttft ? m.speed.ttft.toFixed(2) + "s" : "—"}</span>
             <span class="k">价格 $/M</span><span class="v">${fp(m.price?.in)} 入 · ${fp(m.price?.out)} 出 · 缓存 ${fp(m.price?.cache)}</span>
             <span class="k">讨论热度</span><span class="v">${heat.points || 0} pts / ${heat.stories || 0} 帖</span>
-            <span class="k">OP 订阅</span><span class="v">${go.go ? `<span class="go-tag">GO</span> 月额度 $${go.go_quota?.go} · ${go.go_training ? "训练" : "不训练"}/${go.go_zdr ? "ZDR" : "留存"}` : (go.zen ? "仅 Zen 按量" : '<span class="dim">不在 OpenCode 目录</span>')}</span>
+            <span class="k">OP 订阅</span><span class="v">${go.go ? `<span class="go-tag">GO</span> ${MR.t("月额度", "monthly quota")} $${go.go_quota?.go} · ${go.go_training ? MR.t("训练", "trained") : MR.t("不训练", "not trained")}/${go.go_zdr ? "ZDR" : MR.t("留存", "retained")}` : (go.zen ? "仅 Zen 按量" : '<span class="dim">不在 OpenCode 目录</span>')}</span>
           </div>
           <div class="tagline" style="margin-top:10px">
             ${m.links?.aa ? `<a href="${esc(m.links.aa)}" target="_blank" rel="noopener">↗ Artificial Analysis</a>` : ""}
@@ -404,7 +413,7 @@ function detailHtml(m) {
       <table><thead><tr><th>benchmark</th><th>分数</th></tr></thead><tbody>${benchRows}</tbody></table></div>` : ""}
   `;
 }
-function closeDetail() { $("#mask").classList.remove("on"); $("#modal").classList.remove("on"); document.body.classList.remove("lock"); }
+function closeDetail() { window.__mrDetail = null; $("#mask").classList.remove("on"); $("#modal").classList.remove("on"); document.body.classList.remove("lock"); }
 
 /* ---------------- 新模型跟踪 ---------------- */
 let REG = { models: [], counts: {} };
@@ -499,6 +508,8 @@ async function loadOpinion() {
 
 /* ---------------- 05 口碑榜 ---------------- */
 const OPTASK = { code: "写代码", agent: "Agent/工具", writing: "写作", longform: "长文", chat: "闲聊", cheap: "便宜", vision: "多模态", math: "数学", local: "本地", other: "杂项" };
+const OPTASK_EN = { code: "Coding", agent: "Agent/Tools", writing: "Writing", longform: "Long-form", chat: "Chitchat", cheap: "Cheap", vision: "Multimodal", math: "Math", local: "Local", other: "Other" };
+const taskLabel = t => MR.lang === "en" ? (OPTASK_EN[t] || t) : (OPTASK[t] || t);
 function renderOpinion() {
   const onlyMature = $("#opMature").classList.contains("on");
   const byContra = $("#opContra").classList.contains("on");
@@ -510,7 +521,7 @@ function renderOpinion() {
   rows.forEach((r, i) => {
     const mature = r.n >= 8;
     const tasks = Object.entries(r.tasks || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3)
-      .map(([t, c]) => `${OPTASK[t] || t} <span class="dim">${num(c.score, 0)}</span>`).join(" · ");
+      .map(([t, c]) => `${taskLabel(t)} <span class="dim">${num(c.score, 0)}</span>`).join(" · ");
     const qs = r.quotes || [];
     const best = qs.filter(q => q.stance > 0)[0], worst = qs.filter(q => q.stance < 0)[0];
     const brief = [best ? `<span style="color:var(--good,#3fb950)">“${esc(best.text.slice(0, 26))}”</span>` : "",
@@ -531,9 +542,9 @@ function renderOpinion() {
       ev.innerHTML = `<td colspan="7" style="background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.7">
         ${qs.map(q => `<div>${q.stance > 0 ? "👍" : "👎"} <span class="dim">[${esc(q.platform)}${q.at ? " " + esc(q.at) : ""}]</span>
           ${q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.text)}</a>` : esc(q.text)}
-          </div>`).join("") || '<div class="dim">暂无原句证据</div>'}
-        <div class="dim" style="margin-top:6px">任务明细：${Object.entries(r.tasks || {}).map(([t, c]) =>
-          `${OPTASK[t] || t} ${num(c.score, 1)} (n=${c.n}, 争议 ${num(c.controversy, 2)})`).join(" ｜ ")}</div>
+          </div>`).join("") || `<div class="dim">${MR.t("暂无原句证据", "No source quotes yet")}</div>`}
+        <div class="dim" style="margin-top:6px">${MR.t("任务明细：", "Task detail: ")}${Object.entries(r.tasks || {}).map(([t, c]) =>
+          `${taskLabel(t)} ${num(c.score, 1)} (n=${c.n}, ${MR.t("争议", "controversy")} ${num(c.controversy, 2)})`).join(" ｜ ")}</div>
       </td>`;
       tr.after(ev);
     };
